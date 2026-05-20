@@ -1,0 +1,43 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Frontend build / artifacts
+FrontEnd/dist/
+FrontEnd/.vite/
+
+# Backend build / artifacts
+BackEnd/.serverless/
+.serverless/
+*.zip
+
+# Local env / secrets
+.env
+.env.*.local
+.env.local
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Test / coverage
+coverage/
+
+# Caches
+.cache/
+.parcel-cache/
+.pnp.*
+.next/
+.vite/
+
+# Misc
+*.tgz
+
+# Keep lockfiles (do NOT ignore package-lock.json or yarn.lock)

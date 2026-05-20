@@ -1,0 +1,155 @@
+service: smart-receipt-manager
+
+frameworkVersion: "3"
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  stage: dev
+
+  environment:
+    RECEIPTS_TABLE: smart-receipt-manager-receipts-dev
+    RECEIPTS_BUCKET: smart-receipt-manager-uploads-dev
+
+  iam:
+    role: arn:aws:iam::293540221254:role/LabRole
+
+  httpApi:
+    cors: true
+    authorizers:
+      cognitoAuthorizer:
+        type: jwt
+        identitySource: $request.header.Authorization
+        issuerUrl:
+          Fn::Sub: https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+        audience:
+          - Ref: UserPoolClient
+
+functions:
+  uploadReceipt:
+    handler: handler.uploadReceipt
+    timeout: 30
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /receipts
+          method: POST
+          authorizer:
+            name: cognitoAuthorizer
+
+  getReceipts:
+    handler: handler.getReceipts
+    events:
+      - httpApi:
+          path: /receipts
+          method: GET
+          authorizer:
+            name: cognitoAuthorizer
+
+  getReceiptById:
+    handler: handler.getReceiptById
+    events:
+      - httpApi:
+          path: /receipts/{id}
+          method: GET
+          authorizer:
+            name: cognitoAuthorizer
+
+  deleteReceipt:
+    handler: handler.deleteReceipt
+    events:
+      - httpApi:
+          path: /receipts/{id}
+          method: DELETE
+          authorizer:
+            name: cognitoAuthorizer
+
+resources:
+  Resources:
+    ReceiptsBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: smart-receipt-manager-uploads-dev
+        CorsConfiguration:
+          CorsRules:
+            - AllowedHeaders:
+                - "*"
+              AllowedMethods:
+                - GET
+                - PUT
+                - POST
+                - DELETE
+                - HEAD
+              AllowedOrigins:
+                - "*"
+
+    ReceiptsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: smart-receipt-manager-receipts-dev
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: userId
+            AttributeType: S
+          - AttributeName: receiptId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: userId
+            KeyType: HASH
+          - AttributeName: receiptId
+            KeyType: RANGE
+
+    UserPool:
+      Type: AWS::Cognito::UserPool
+      Properties:
+        UserPoolName: smart-receipt-manager-user-pool-dev
+        AutoVerifiedAttributes:
+          - email
+        UsernameAttributes:
+          - email
+        EmailVerificationSubject: Smart Receipt Manager confirmation code
+        EmailVerificationMessage: Your Smart Receipt Manager confirmation code is {####}
+        Policies:
+          PasswordPolicy:
+            MinimumLength: 8
+            RequireLowercase: true
+            RequireUppercase: false
+            RequireNumbers: true
+            RequireSymbols: false
+
+    UserPoolClient:
+      Type: AWS::Cognito::UserPoolClient
+      Properties:
+        ClientName: smart-receipt-manager-client-dev
+        UserPoolId:
+          Ref: UserPool
+        GenerateSecret: false
+        ExplicitAuthFlows:
+          - ALLOW_USER_PASSWORD_AUTH
+          - ALLOW_USER_SRP_AUTH
+          - ALLOW_REFRESH_TOKEN_AUTH
+        PreventUserExistenceErrors: ENABLED
+        SupportedIdentityProviders:
+          - COGNITO
+
+  Outputs:
+    ApiUrl:
+      Description: HTTP API URL
+      Value:
+        Fn::Sub: https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+
+    UserPoolId:
+      Description: Cognito User Pool ID
+      Value:
+        Ref: UserPool
+
+    UserPoolClientId:
+      Description: Cognito User Pool Client ID
+      Value:
+        Ref: UserPoolClient
+
+    Region:
+      Description: AWS Region
+      Value:
+        Ref: AWS::Region
